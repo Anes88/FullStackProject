@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; background: #f6f7fb; color: #14213d; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+.card { background: #fff; border-radius: 12px; padding: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.card h3 { margin: 0 0 .5rem; font-size: .85rem; text-transform: uppercase; color: #5b6b8c; }
+.card p { margin: 0; font-size: 1.6rem; font-weight: 700; }
+table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 1rem; }
+th, td { padding: .6rem; border-bottom: 1px solid #e5e8f0; text-align: left; }
