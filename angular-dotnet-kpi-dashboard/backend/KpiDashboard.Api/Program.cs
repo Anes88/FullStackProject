@@ -24,11 +24,13 @@ app.UseSwaggerUI();
 
 app.MapGet("/api/kpi/summary", async (AppDbContext db) =>
 {
-    var totalRevenue = await db.Sales.SumAsync(s => s.Revenue);
+    // SQLite/EF Core non supporta Sum su decimal: aggreghiamo in double
+    // lato database e convertiamo il risultato in decimal.
+    var totalRevenue = (decimal)await db.Sales.SumAsync(s => (double)s.Revenue);
     var totalOrders = await db.Sales.SumAsync(s => s.Orders);
     var lastMonth = await db.Sales.MaxAsync(s => s.Date);
-    var current = await db.Sales.Where(s => s.Date == lastMonth).SumAsync(s => s.Revenue);
-    var previous = await db.Sales.Where(s => s.Date == lastMonth.AddMonths(-1)).SumAsync(s => s.Revenue);
+    var current = (decimal)await db.Sales.Where(s => s.Date == lastMonth).SumAsync(s => (double)s.Revenue);
+    var previous = (decimal)await db.Sales.Where(s => s.Date == lastMonth.AddMonths(-1)).SumAsync(s => (double)s.Revenue);
     return Results.Ok(new
     {
         totalRevenue,
@@ -39,14 +41,21 @@ app.MapGet("/api/kpi/summary", async (AppDbContext db) =>
 });
 
 app.MapGet("/api/kpi/monthly", async (AppDbContext db) =>
-    await db.Sales.GroupBy(s => s.Date)
-        .Select(g => new { month = g.Key, revenue = g.Sum(s => s.Revenue), orders = g.Sum(s => s.Orders) })
-        .OrderBy(x => x.month).ToListAsync());
+{
+    // Sum decimal non supportato da SQLite: double in query, decimal in output.
+    var rows = await db.Sales.GroupBy(s => s.Date)
+        .Select(g => new { month = g.Key, revenue = g.Sum(s => (double)s.Revenue), orders = g.Sum(s => s.Orders) })
+        .OrderBy(x => x.month).ToListAsync();
+    return rows.Select(x => new { x.month, revenue = Math.Round((decimal)x.revenue, 2), x.orders });
+});
 
 app.MapGet("/api/kpi/by-region", async (AppDbContext db) =>
-    await db.Sales.GroupBy(s => s.Region)
-        .Select(g => new { region = g.Key, revenue = g.Sum(s => s.Revenue), orders = g.Sum(s => s.Orders) })
-        .OrderByDescending(x => x.revenue).ToListAsync());
+{
+    var rows = await db.Sales.GroupBy(s => s.Region)
+        .Select(g => new { region = g.Key, revenue = g.Sum(s => (double)s.Revenue), orders = g.Sum(s => s.Orders) })
+        .OrderByDescending(x => x.revenue).ToListAsync();
+    return rows.Select(x => new { x.region, revenue = Math.Round((decimal)x.revenue, 2), x.orders });
+});
 
 app.MapGet("/api/sales", async (AppDbContext db, string? region, int? month) =>
 {
